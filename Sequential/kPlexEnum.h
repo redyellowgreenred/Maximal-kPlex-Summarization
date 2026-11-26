@@ -138,7 +138,7 @@ namespace kPlexEnum{
         bool canReuseSingleThetaSummaryMissAtListBranch() const
         {
 
-            return single_theta_summary_entry_dedup_runtime_safe;
+            return !baseline_enabled && single_theta_summary_entry_dedup_runtime_safe;
         }
 #endif
 
@@ -622,7 +622,7 @@ namespace kPlexEnum{
                 degree_bound = std::min(degree_bound, neiInG[v] + k);
                 nonadjInP[t] = plex->sz - neiInP[v];
             }
-            if (summaryPrunesWithStaticDegreeBound(degree_bound)) return false;
+            if (!baseline_enabled && summaryPrunesWithStaticDegreeBound(degree_bound)) return false;
             if(!subg.proper) return true;
 
             int cnt = k+neiInP[u];
@@ -659,7 +659,7 @@ namespace kPlexEnum{
                 degree_bound = std::min(degree_bound, neiInG[v] + k);
                 nonadjInP[t] = plex->sz - neiInP[v];
             }
-            if (summaryPrunesWithStaticDegreeBound(degree_bound)) return false;
+            if (!baseline_enabled && summaryPrunesWithStaticDegreeBound(degree_bound)) return false;
             if(!subg.proper) return true;
 
             for(int i=0;i<cand1->sz;i++){
@@ -1168,6 +1168,13 @@ namespace kPlexEnum{
             ++summary_tree_profile_visited_nodes;
 #endif
             bool produced = false;
+            const auto baseline_coverage_prunes = [&]() {
+                if (!baseline_enabled) return false;
+#if SINGLE_THETA_SUMMARY_ENTRY_DEDUP
+                if (single_theta_summary_prechecked) return false;
+#endif
+                return summaryPrunesWithStaticDegreeBound();
+            };
             const int target = lb;
             if(plex->sz+cand1->sz<target){
                 return produced;
@@ -1180,7 +1187,7 @@ namespace kPlexEnum{
             else
 #endif
             {
-                if(summaryPrunesWithStaticDegreeBound()){
+                if(!baseline_enabled && summaryPrunesWithStaticDegreeBound()){
                     return produced;
                 }
             }
@@ -1238,6 +1245,7 @@ namespace kPlexEnum{
                 if (!foundCandPivot) {
                     return produced;
                 }
+                if (baseline_coverage_prunes()) return produced;
                 const bool child_produced = branchInCand(
                     pivot) || produced;
                 return child_produced;
@@ -1260,6 +1268,7 @@ namespace kPlexEnum{
                 const bool maximal_produced = checkAsMaxPlex() || produced;
                 return maximal_produced;
             }
+            if (baseline_coverage_prunes()) return produced;
             const bool child_produced = branchInCand(
                 pivot) || produced;
             return child_produced;
