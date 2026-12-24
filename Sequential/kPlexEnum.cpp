@@ -15,25 +15,25 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
-#include "seed_local_anchor.h"
+#include "mps_star.h"
 
 int k;
 int lb;
 int bd;
 long cntT=0;
-#if SEED_LOCAL_ANCHOR
-unsigned long long summary_seed_local_anchor_injected_count = 0;
-unsigned long long summary_seed_local_anchor_subq_injected_count = 0;
-unsigned long long summary_seed_local_anchor_probe_count = 0;
-unsigned long long summary_seed_local_anchor_probe_check_count = 0;
-unsigned long long summary_seed_local_anchor_independent_prune_count = 0;
-unsigned long long summary_seed_local_anchor_discarded_natural_count = 0;
-unsigned long long summary_seed_local_anchor_discarded_end_count = 0;
-unsigned long long summary_seed_local_anchor_core_checked_count = 0;
-unsigned long long summary_seed_local_anchor_core_rejected_count = 0;
-unsigned long long summary_seed_local_anchor_completion_candidate_count = 0;
-unsigned long long summary_seed_local_anchor_completion_append_count = 0;
-unsigned long long summary_seed_local_anchor_completion_injected_count = 0;
+#if MPS_STAR
+unsigned long long summary_mps_star_injected_count = 0;
+unsigned long long summary_mps_star_subq_injected_count = 0;
+unsigned long long summary_mps_star_probe_count = 0;
+unsigned long long summary_mps_star_probe_check_count = 0;
+unsigned long long summary_mps_star_independent_prune_count = 0;
+unsigned long long summary_mps_star_discarded_natural_count = 0;
+unsigned long long summary_mps_star_discarded_end_count = 0;
+unsigned long long summary_mps_star_core_checked_count = 0;
+unsigned long long summary_mps_star_core_rejected_count = 0;
+unsigned long long summary_mps_star_completion_candidate_count = 0;
+unsigned long long summary_mps_star_completion_append_count = 0;
+unsigned long long summary_mps_star_completion_injected_count = 0;
 #endif
 
 struct VertexSetHash {
@@ -50,24 +50,24 @@ struct VertexSetHash {
 };
 
 std::unordered_set<std::vector<int>, VertexSetHash> injected_vertex_sets;
-#if SEED_LOCAL_ANCHOR
+#if MPS_STAR
 
 std::unordered_set<std::vector<int>, VertexSetHash>
-    seed_local_anchor_injected_original_sets;
+    mps_star_injected_original_sets;
 #endif
-bool baseline_enabled = false;
-int baseline_filter_compare_limit = 128;
+bool mpsb_enabled = false;
+int mpsb_filter_compare_limit = 128;
 bool summary_enabled = false;
 double summary_threshold = 1.0;
-bool legacy_exact_nohit_gate_enabled = false;
-unsigned long long legacy_exact_nohit_gate_checked_count = 0;
-unsigned long long legacy_exact_nohit_gate_skipped_count = 0;
-bool summary_novelty_first_branch_enabled = false;
-int maximality_always_addable_excl_mode = 0;
-unsigned long long maximality_always_addable_excl_attempt_count = 0;
-unsigned long long maximality_always_addable_excl_scan_count = 0;
-unsigned long long maximality_always_addable_excl_certificate_count = 0;
-unsigned long long maximality_always_addable_excl_pruned_count = 0;
+bool coverage_screening_enabled = false;
+unsigned long long coverage_screening_checked_count = 0;
+unsigned long long coverage_screening_skipped_count = 0;
+bool branch_ordering_enabled = false;
+int early_maximality_mode = 0;
+unsigned long long early_maximality_attempt_count = 0;
+unsigned long long early_maximality_scan_count = 0;
+unsigned long long early_maximality_certificate_count = 0;
+unsigned long long early_maximality_pruned_count = 0;
 int summary_window = 1;
 bool summary_filter_enabled = false;
 bool summary_prune_enabled = false;
@@ -139,9 +139,9 @@ unsigned long long summary_y_bound_evaluation_stride = 1;
 #include <queue>
 
 namespace {
-    void applyBaselineMode()
+    void applyMPSbMode()
     {
-        if (!baseline_enabled) return;
+        if (!mpsb_enabled) return;
         summary_enabled = true;
         summary_filter_enabled = true;
         summary_prune_enabled = true;
@@ -155,13 +155,13 @@ namespace kPlexEnum{
 struct PlexEmitor{
         const vector<int> *blk;
         mutable int last_remembered_slot = -1;
-#if SEED_LOCAL_ANCHOR
+#if MPS_STAR
 
-        bool seed_local_anchor_probe_active = false;
-        bool seed_local_anchor_probe_completed = false;
-        std::vector<uint8_t> seed_local_anchor_probe_mark;
-        std::vector<int> seed_local_anchor_probe_cache_vertices;
-        std::vector<int> seed_local_anchor_probe_original_vertices;
+        bool mps_star_probe_active = false;
+        bool mps_star_probe_completed = false;
+        std::vector<uint8_t> mps_star_probe_mark;
+        std::vector<int> mps_star_probe_cache_vertices;
+        std::vector<int> mps_star_probe_original_vertices;
 #endif
 
         explicit PlexEmitor(const vector<int> *_blk = nullptr)
@@ -328,7 +328,7 @@ struct PlexEmitor{
         }
         bool hasSummaryRepresentatives() const
         {
-            return baseline_enabled ? !summary_recent_plexes.empty()
+            return mpsb_enabled ? !summary_recent_plexes.empty()
                                     : summary_cache_active_count > 0;
         }
 
@@ -556,15 +556,15 @@ struct PlexEmitor{
             return covered(critical_t);
         }
 
-#if SEED_LOCAL_ANCHOR
-        void beginSeedLocalAnchorProbe(
+#if MPS_STAR
+        void beginMPSStarProbe(
             const std::vector<int> &local_vertices,
             std::vector<int> cache_vertices,
             std::vector<int> original_vertices,
             const bool original_completed = false)
         {
-            seed_local_anchor_probe_active = false;
-            seed_local_anchor_probe_completed = false;
+            mps_star_probe_active = false;
+            mps_star_probe_completed = false;
             if (local_vertices.empty() || cache_vertices.empty() ||
                 original_vertices.empty()) return;
             std::sort(cache_vertices.begin(), cache_vertices.end());
@@ -576,51 +576,51 @@ struct PlexEmitor{
                 original_vertices.end());
             if (cache_vertices.empty() || original_vertices.empty() ||
                 cache_vertices.size() > original_vertices.size() ||
-                seed_local_anchor_injected_original_sets.find(original_vertices) !=
-                    seed_local_anchor_injected_original_sets.end()) return;
+                mps_star_injected_original_sets.find(original_vertices) !=
+                    mps_star_injected_original_sets.end()) return;
             int max_local = -1;
             for (const int v : local_vertices) max_local = std::max(max_local, v);
             if (max_local < 0) return;
-            seed_local_anchor_probe_mark.assign(
+            mps_star_probe_mark.assign(
                 static_cast<std::size_t>(max_local) + 1, 0);
             for (const int v : local_vertices) {
                 if (v < 0) return;
-                seed_local_anchor_probe_mark[v] = 1;
+                mps_star_probe_mark[v] = 1;
             }
-            seed_local_anchor_probe_cache_vertices = std::move(cache_vertices);
-            seed_local_anchor_probe_original_vertices = std::move(original_vertices);
-            seed_local_anchor_probe_active = true;
-            seed_local_anchor_probe_completed = original_completed;
-            ++summary_seed_local_anchor_probe_count;
+            mps_star_probe_cache_vertices = std::move(cache_vertices);
+            mps_star_probe_original_vertices = std::move(original_vertices);
+            mps_star_probe_active = true;
+            mps_star_probe_completed = original_completed;
+            ++summary_mps_star_probe_count;
         }
 
-        void discardSeedLocalAnchorProbe(const bool natural_representative)
+        void discardMPSStarProbe(const bool natural_representative)
         {
-            if (!seed_local_anchor_probe_active) return;
-            seed_local_anchor_probe_active = false;
-            seed_local_anchor_probe_completed = false;
+            if (!mps_star_probe_active) return;
+            mps_star_probe_active = false;
+            mps_star_probe_completed = false;
             if (natural_representative) {
-                ++summary_seed_local_anchor_discarded_natural_count;
+                ++summary_mps_star_discarded_natural_count;
             } else {
-                ++summary_seed_local_anchor_discarded_end_count;
+                ++summary_mps_star_discarded_end_count;
             }
-            seed_local_anchor_probe_mark.clear();
-            seed_local_anchor_probe_cache_vertices.clear();
-            seed_local_anchor_probe_original_vertices.clear();
+            mps_star_probe_mark.clear();
+            mps_star_probe_cache_vertices.clear();
+            mps_star_probe_original_vertices.clear();
         }
 
-        bool tryPromoteSeedLocalAnchorProbe(
+        bool tryPromoteMPSStarProbe(
             Stack<int> *plex, VtxSet *cand,
             const int min_extra, const int d)
         {
-            if (!seed_local_anchor_probe_active || min_extra > d) return false;
-            ++summary_seed_local_anchor_probe_check_count;
+            if (!mps_star_probe_active || min_extra > d) return false;
+            ++summary_mps_star_probe_check_count;
             int overlap_prefix = 0;
             for (int i = 0; i < plex->sz; ++i) {
                 const int local = plex->members[i];
                 if (local >= 0 &&
-                    local < static_cast<int>(seed_local_anchor_probe_mark.size()) &&
-                    seed_local_anchor_probe_mark[local]) {
+                    local < static_cast<int>(mps_star_probe_mark.size()) &&
+                    mps_star_probe_mark[local]) {
                     ++overlap_prefix;
                 }
             }
@@ -628,8 +628,8 @@ struct PlexEmitor{
             for (int i = 0; i < cand->sz; ++i) {
                 const int local = cand->members[i];
                 if (local < 0 ||
-                    local >= static_cast<int>(seed_local_anchor_probe_mark.size()) ||
-                    !seed_local_anchor_probe_mark[local]) {
+                    local >= static_cast<int>(mps_star_probe_mark.size()) ||
+                    !mps_star_probe_mark[local]) {
                     ++outside_candidates;
                 }
             }
@@ -637,26 +637,26 @@ struct PlexEmitor{
                                            outside_candidates, min_extra, d)) {
                 return false;
             }
-            const int slot = injectSeedLocalAnchorRepresentative(
-                seed_local_anchor_probe_cache_vertices,
-                seed_local_anchor_probe_original_vertices);
+            const int slot = injectMPSStarRepresentative(
+                mps_star_probe_cache_vertices,
+                mps_star_probe_original_vertices);
             if (slot < 0) {
-                discardSeedLocalAnchorProbe(false);
+                discardMPSStarProbe(false);
                 return false;
             }
-            ++summary_seed_local_anchor_injected_count;
-            if (seed_local_anchor_probe_completed) {
-                ++summary_seed_local_anchor_completion_injected_count;
+            ++summary_mps_star_injected_count;
+            if (mps_star_probe_completed) {
+                ++summary_mps_star_completion_injected_count;
             }
-            if (static_cast<int>(seed_local_anchor_probe_original_vertices.size()) < lb) {
-                ++summary_seed_local_anchor_subq_injected_count;
+            if (static_cast<int>(mps_star_probe_original_vertices.size()) < lb) {
+                ++summary_mps_star_subq_injected_count;
             }
-            seed_local_anchor_probe_active = false;
-            seed_local_anchor_probe_completed = false;
-            seed_local_anchor_probe_mark.clear();
-            seed_local_anchor_probe_cache_vertices.clear();
-            seed_local_anchor_probe_original_vertices.clear();
-            ++summary_seed_local_anchor_independent_prune_count;
+            mps_star_probe_active = false;
+            mps_star_probe_completed = false;
+            mps_star_probe_mark.clear();
+            mps_star_probe_cache_vertices.clear();
+            mps_star_probe_original_vertices.clear();
+            ++summary_mps_star_independent_prune_count;
             ++summary_branch_pruned_count;
             ++summary_incremental_last_pruned_count;
 
@@ -664,7 +664,7 @@ struct PlexEmitor{
         }
 #endif
 
-        bool branchPrunedByBaselineVisibility(Stack<int> *plex, VtxSet *cand,
+        bool branchPrunedByMPSbVisibility(Stack<int> *plex, VtxSet *cand,
                                               const int min_extra,
                                               const int d) const
         {
@@ -737,9 +737,9 @@ struct PlexEmitor{
             }
 
             ++summary_branch_checked_count;
-            if (baseline_enabled) {
+            if (mpsb_enabled) {
                 const bool pruned =
-                    branchPrunedByBaselineVisibility(plex, cand, min_extra, d);
+                    branchPrunedByMPSbVisibility(plex, cand, min_extra, d);
                 return pruned;
             }
 
@@ -788,7 +788,7 @@ struct PlexEmitor{
         {
             last_remembered_slot = -1;
             const std::pair<int, int> range = vertexRange(vertices);
-            if (baseline_enabled) {
+            if (mpsb_enabled) {
                 summary_recent_plexes.push_back(std::move(vertices));
                 summary_recent_ranges.push_back(range);
                 return;
@@ -796,8 +796,8 @@ struct PlexEmitor{
             rememberSlotCacheKept(std::move(vertices), range);
         }
 
-#if SEED_LOCAL_ANCHOR
-        int injectSeedLocalAnchorRepresentative(
+#if MPS_STAR
+        int injectMPSStarRepresentative(
             const std::vector<int> &cache_vertices,
             const std::vector<int> &full_original_vertices)
         {
@@ -819,12 +819,12 @@ struct PlexEmitor{
             }
 
             const auto full_inserted =
-                seed_local_anchor_injected_original_sets.insert(canonical_full);
+                mps_star_injected_original_sets.insert(canonical_full);
             if (!full_inserted.second) return -1;
             const auto cache_inserted =
                 injected_vertex_sets.insert(canonical_cache);
             if (!cache_inserted.second) {
-                seed_local_anchor_injected_original_sets.erase(canonical_full);
+                mps_star_injected_original_sets.erase(canonical_full);
                 return -1;
             }
 
@@ -857,8 +857,8 @@ struct PlexEmitor{
                 }
             }
             if (!summary_filter_enabled) {
-#if SEED_LOCAL_ANCHOR
-                discardSeedLocalAnchorProbe(true);
+#if MPS_STAR
+                discardMPSStarProbe(true);
 #endif
                 rememberKept(std::move(current));
                 ++summary_kept_count;
@@ -868,12 +868,12 @@ struct PlexEmitor{
 
             const std::pair<int, int> current_range = vertexRange(current);
             bool dropped = false;
-            if (baseline_enabled) {
+            if (mpsb_enabled) {
                 int checked = 0;
                 for (int i = static_cast<int>(summary_recent_plexes.size()) - 1;
                      i >= 0 &&
-                     (baseline_filter_compare_limit <= 0 ||
-                      checked < baseline_filter_compare_limit);
+                     (mpsb_filter_compare_limit <= 0 ||
+                      checked < mpsb_filter_compare_limit);
                      --i, ++checked) {
                     if (representativeDropsCurrent(current, current_range, summary_recent_plexes[i],
                                                       summary_recent_ranges[i])) {
@@ -905,8 +905,8 @@ struct PlexEmitor{
                 ++summary_dropped_count;
                 return false;
             }
-#if SEED_LOCAL_ANCHOR
-            discardSeedLocalAnchorProbe(true);
+#if MPS_STAR
+            discardMPSStarProbe(true);
 #endif
             rememberKept(std::move(current));
             ++summary_kept_count;
@@ -1308,28 +1308,28 @@ struct PlexEmitor{
         Timer watch;
         watch.start();
 
-#if SEED_LOCAL_ANCHOR
-        std::vector<int> seed_local_anchor_to_input;
+#if MPS_STAR
+        std::vector<int> mps_star_to_input;
         Graph peelG = peelGraph(
-            g, mark, resNei, &seed_local_anchor_to_input);
-        std::vector<int> seed_local_anchor_original_seen;
-        std::vector<int> seed_local_anchor_core_seen;
-        std::vector<int> seed_local_anchor_input_to_core;
-        int seed_local_anchor_original_stamp = 0;
-        int seed_local_anchor_core_stamp = 0;
+            g, mark, resNei, &mps_star_to_input);
+        std::vector<int> mps_star_original_seen;
+        std::vector<int> mps_star_core_seen;
+        std::vector<int> mps_star_input_to_core;
+        int mps_star_original_stamp = 0;
+        int mps_star_core_stamp = 0;
         {
-            seed_local_anchor_original_seen.assign(g.n, 0);
-            seed_local_anchor_core_seen.assign(peelG.n, 0);
-            seed_local_anchor_input_to_core.assign(g.n, -1);
+            mps_star_original_seen.assign(g.n, 0);
+            mps_star_core_seen.assign(peelG.n, 0);
+            mps_star_input_to_core.assign(g.n, -1);
             for (int core_vertex = 0;
-                 core_vertex < static_cast<int>(seed_local_anchor_to_input.size());
+                 core_vertex < static_cast<int>(mps_star_to_input.size());
                  ++core_vertex) {
                 const int input_vertex =
-                    seed_local_anchor_to_input[core_vertex];
+                    mps_star_to_input[core_vertex];
                 assert(input_vertex >= 0 && input_vertex < g.n);
-                seed_local_anchor_input_to_core[input_vertex] = core_vertex;
+                mps_star_input_to_core[input_vertex] = core_vertex;
             }
-            seed_local_anchor_injected_original_sets.clear();
+            mps_star_injected_original_sets.clear();
         }
 #else
         Graph peelG=peelGraph(g,mark,resNei);
@@ -1339,27 +1339,27 @@ struct PlexEmitor{
             if (!summary_enabled) return;
             summary_generated_count = 0;
             summary_kept_count = 0;
-#if SEED_LOCAL_ANCHOR
-            summary_seed_local_anchor_injected_count = 0;
-            summary_seed_local_anchor_subq_injected_count = 0;
-            summary_seed_local_anchor_probe_count = 0;
-            summary_seed_local_anchor_probe_check_count = 0;
-            summary_seed_local_anchor_independent_prune_count = 0;
-            summary_seed_local_anchor_discarded_natural_count = 0;
-            summary_seed_local_anchor_discarded_end_count = 0;
-            summary_seed_local_anchor_core_checked_count = 0;
-            summary_seed_local_anchor_core_rejected_count = 0;
-            summary_seed_local_anchor_completion_candidate_count = 0;
-            summary_seed_local_anchor_completion_append_count = 0;
-            summary_seed_local_anchor_completion_injected_count = 0;
+#if MPS_STAR
+            summary_mps_star_injected_count = 0;
+            summary_mps_star_subq_injected_count = 0;
+            summary_mps_star_probe_count = 0;
+            summary_mps_star_probe_check_count = 0;
+            summary_mps_star_independent_prune_count = 0;
+            summary_mps_star_discarded_natural_count = 0;
+            summary_mps_star_discarded_end_count = 0;
+            summary_mps_star_core_checked_count = 0;
+            summary_mps_star_core_rejected_count = 0;
+            summary_mps_star_completion_candidate_count = 0;
+            summary_mps_star_completion_append_count = 0;
+            summary_mps_star_completion_injected_count = 0;
 #endif
             summary_dropped_count = 0;
-            legacy_exact_nohit_gate_checked_count = 0;
-            legacy_exact_nohit_gate_skipped_count = 0;
-            maximality_always_addable_excl_attempt_count = 0;
-            maximality_always_addable_excl_scan_count = 0;
-            maximality_always_addable_excl_certificate_count = 0;
-            maximality_always_addable_excl_pruned_count = 0;
+            coverage_screening_checked_count = 0;
+            coverage_screening_skipped_count = 0;
+            early_maximality_attempt_count = 0;
+            early_maximality_scan_count = 0;
+            early_maximality_certificate_count = 0;
+            early_maximality_pruned_count = 0;
             summary_overlap_check_count = 0;
             summary_branch_checked_count = 0;
             summary_branch_pruned_count = 0;
@@ -1464,7 +1464,7 @@ struct PlexEmitor{
                 &exclBK, &exclStack, neiInP.data(), neiInG.data(),
                 nonadjInP.data(), hopSz, hop2Sz, commonMtx);
             auto *const seed_root = listor.cand1ToPlex(0);
-#if SEED_LOCAL_ANCHOR
+#if MPS_STAR
             {
                 std::uint64_t active_mask = 0;
                 for (int slot = 0; slot < emitor.incrementalWindowCapacity() && slot < 64; ++slot) {
@@ -1491,42 +1491,42 @@ struct PlexEmitor{
                             core_vertices.push_back(blk[local]);
                         }
                         std::sort(core_vertices.begin(), core_vertices.end());
-                        ++summary_seed_local_anchor_core_checked_count;
-                        if (!seed_local_anchor::isMaximalInOriginalGraph(
-                                peelG, k, core_vertices, seed_local_anchor_core_seen,
-                                seed_local_anchor_core_stamp).maximal) {
-                            ++summary_seed_local_anchor_core_rejected_count;
+                        ++summary_mps_star_core_checked_count;
+                        if (!mps_star::isMaximalInOriginalGraph(
+                                peelG, k, core_vertices, mps_star_core_seen,
+                                mps_star_core_stamp).maximal) {
+                            ++summary_mps_star_core_rejected_count;
                             return false;
                         }
                     }
                     std::vector<int> original;
-                    for (const int local : local_vertices) original.push_back(seed_local_anchor_to_input[blk[local]]);
+                    for (const int local : local_vertices) original.push_back(mps_star_to_input[blk[local]]);
                     std::sort(original.begin(), original.end());
-                    const auto completion = seed_local_anchor::completeInOriginalGraph(
-                        g, k, original, seed_local_anchor_original_seen,
-                        seed_local_anchor_original_stamp);
+                    const auto completion = mps_star::completeInOriginalGraph(
+                        g, k, original, mps_star_original_seen,
+                        mps_star_original_stamp);
                     if (!completion.maximal) return false;
                     if (completion.appended_vertices > 0) {
-                        ++summary_seed_local_anchor_completion_candidate_count;
-                        summary_seed_local_anchor_completion_append_count +=
+                        ++summary_mps_star_completion_candidate_count;
+                        summary_mps_star_completion_append_count +=
                             completion.appended_vertices;
                         completed_original = std::move(original);
                         candidate_completed = true;
                     }
                     return true;
                 };
-                const auto built = seed_local_anchor::build(
+                const auto built = mps_star::build(
                     subg, k, membership, active_mask, emitor.overlapThreshold(lb),
                     is_maximal);
                 if (!built.candidates.empty()) {
                     std::vector<int> original;
                     for (const int local : built.candidates.front().local_vertices)
-                        original.push_back(seed_local_anchor_to_input[blk[local]]);
+                        original.push_back(mps_star_to_input[blk[local]]);
                     std::sort(original.begin(), original.end());
                     if (candidate_completed) original.swap(completed_original);
                     std::vector<int> cache;
                     for (const int v : original) {
-                        const int core = seed_local_anchor_input_to_core[v];
+                        const int core = mps_star_input_to_core[v];
                         if (core >= 0) cache.push_back(core);
                     }
                     if (candidate_completed) {
@@ -1538,15 +1538,15 @@ struct PlexEmitor{
 
                         assert(cache == initial_core);
                     }
-                    emitor.beginSeedLocalAnchorProbe(
+                    emitor.beginMPSStarProbe(
                         built.candidates.front().local_vertices,
                         std::move(cache), std::move(original), candidate_completed);
                 }
             }
 #endif
             seed_root->kSearch(k - 1);
-#if SEED_LOCAL_ANCHOR
-            emitor.discardSeedLocalAnchorProbe(false);
+#if MPS_STAR
+            emitor.discardMPSStarProbe(false);
 #endif
             listor.plexToCand1();
             for (const int u : blk) inBlk[u] = false;
@@ -1573,7 +1573,7 @@ struct PlexEmitor{
     }
 }
 void usage() {
-    fprintf(stderr, "usage: ./PlexEnum <dataset> -k <k> -q <q> [summary options]\n");
+    fprintf(stderr, "usage: ./MPS <dataset> -k <k> -q <q> [summary options]\n");
 }
 int check_inc(int i, int max) {
     if (i == max) {
@@ -1603,13 +1603,13 @@ int main(int argc, char **argv)
             i = check_inc(i, argc);
             summary_enabled = atoi(argv[i]) != 0;
         }
-       else if(!strcmp(argv[i],"--baseline")){
+       else if(!strcmp(argv[i],"--mpsb")){
             i = check_inc(i, argc);
-            baseline_enabled = atoi(argv[i]) != 0;
+            mpsb_enabled = atoi(argv[i]) != 0;
         }
-       else if(!strcmp(argv[i],"--baseline-filter-limit")){
+       else if(!strcmp(argv[i],"--mpsb-filter-limit")){
             i = check_inc(i, argc);
-            baseline_filter_compare_limit = atoi(argv[i]);
+            mpsb_filter_compare_limit = atoi(argv[i]);
         }
        else if(!strcmp(argv[i],"--summary-threshold")){
             i = check_inc(i, argc);
@@ -1672,31 +1672,31 @@ int main(int argc, char **argv)
                 summary_y_bound_evaluation_stride = 1;
             }
         }
-       else if(!strcmp(argv[i],"--summary-exact-nohit-gate")){
+       else if(!strcmp(argv[i],"--screening")){
             i = check_inc(i, argc);
             if (strcmp(argv[i], "0") && strcmp(argv[i], "1")) {
                 fprintf(stderr,
-                        "error: --summary-exact-nohit-gate accepts only 0 or 1\n");
+                        "error: --screening accepts only 0 or 1\n");
                 std::abort();
             }
-            legacy_exact_nohit_gate_enabled = argv[i][0] == '1';
+            coverage_screening_enabled = argv[i][0] == '1';
         }
-       else if(!strcmp(argv[i],"--summary-novelty-first-branch")){
+       else if(!strcmp(argv[i],"--branch-ordering")){
             i = check_inc(i, argc);
             if (strcmp(argv[i], "0") && strcmp(argv[i], "1")) {
                 fprintf(stderr,
-                        "error: --summary-novelty-first-branch accepts only 0 or 1\n");
+                        "error: --branch-ordering accepts only 0 or 1\n");
                 std::abort();
             }
-            summary_novelty_first_branch_enabled = argv[i][0] == '1';
+            branch_ordering_enabled = argv[i][0] == '1';
         }
-       else if(!strcmp(argv[i],"--maximality-always-addable-excl")){
+       else if(!strcmp(argv[i],"--early-maximality")){
             i = check_inc(i, argc);
-            maximality_always_addable_excl_mode = atoi(argv[i]);
-            if (maximality_always_addable_excl_mode != 0 &&
-                maximality_always_addable_excl_mode != 2) {
+            early_maximality_mode = atoi(argv[i]);
+            if (early_maximality_mode != 0 &&
+                early_maximality_mode != 2) {
                 fprintf(stderr,
-                        "error: --maximality-always-addable-excl accepts only 0 or 2\n");
+                        "error: --early-maximality accepts only 0 or 2\n");
                 std::abort();
             }
         }
@@ -1707,7 +1707,7 @@ int main(int argc, char **argv)
         }
         i++;
     }
-    applyBaselineMode();
+    applyMPSbMode();
     if (summary_y_bound_mode != SUMMARY_Y_BOUND_BASE) {
         if (summary_window != 1 ||
             (summary_prune_window_explicit && summary_prune_window != 1)) {
@@ -1715,29 +1715,29 @@ int main(int argc, char **argv)
                     "error: --summary-y-bound is an experimental W=1-only path\\n");
             std::abort();
         }
-        if (legacy_exact_nohit_gate_enabled) {
+        if (coverage_screening_enabled) {
             fprintf(stderr,
-                    "error: --summary-y-bound requires --summary-exact-nohit-gate 0; the gate is derived for |Y|\\n");
+                    "error: --summary-y-bound requires --screening 0; the gate is derived for |Y|\\n");
             std::abort();
         }
     }
-#if SEED_LOCAL_ANCHOR
-    if (!summary_enabled || baseline_enabled || !summary_prune_enabled ||
+#if MPS_STAR
+    if (!summary_enabled || mpsb_enabled || !summary_prune_enabled ||
          summary_window < 1 ||
          summary_window > 64 ||
          (summary_prune_window > 0 ? summary_prune_window : summary_window) != summary_window) {
         fprintf(stderr,
-                "error: seed-local anchor requires fixed normal W<=64 exact incremental summary pruning with matching windows\\n");
+                "error: MPS* requires fixed normal W<=64 exact incremental summary pruning with matching windows\\n");
         std::abort();
     }
 #endif
     const int effective_summary_prune_window =
         summary_prune_window > 0 ? summary_prune_window : summary_window;
-    if (summary_novelty_first_branch_enabled &&
-        (!summary_enabled || baseline_enabled || !summary_prune_enabled ||
+    if (branch_ordering_enabled &&
+        (!summary_enabled || mpsb_enabled || !summary_prune_enabled ||
          summary_window > 4096 ||
          effective_summary_prune_window != summary_window)) {
-        fprintf(stderr, "error: novelty requires a fixed W<=4096 exact summary window\\n");
+        fprintf(stderr, "error: branch ordering requires a fixed W<=4096 exact summary window\\n");
         std::abort();
     }
     if (summary_enabled && (summary_window > 4096 || effective_summary_prune_window > 4096)) {
@@ -1754,33 +1754,33 @@ int main(int argc, char **argv)
     if (summary_enabled) {
         printf("raw_output_count = %llu\nsummary_count = %llu\n",
                summary_generated_count, summary_kept_count);
-#if SEED_LOCAL_ANCHOR
+#if MPS_STAR
         {
-            printf("seed_local_anchor_injected_count = %llu\n"
-                   "seed_local_anchor_subq_injected_count = %llu\n"
-                   "seed_local_anchor_probe_count = %llu\n"
-                   "seed_local_anchor_probe_check_count = %llu\n"
-                   "seed_local_anchor_independent_prune_count = %llu\n"
-                   "seed_local_anchor_discarded_natural_count = %llu\n"
-                   "seed_local_anchor_discarded_end_count = %llu\n",
-                   summary_seed_local_anchor_injected_count,
-                   summary_seed_local_anchor_subq_injected_count,
-                   summary_seed_local_anchor_probe_count,
-                   summary_seed_local_anchor_probe_check_count,
-                   summary_seed_local_anchor_independent_prune_count,
-                   summary_seed_local_anchor_discarded_natural_count,
-                   summary_seed_local_anchor_discarded_end_count);
+            printf("mps_star_injected_count = %llu\n"
+                   "mps_star_subq_injected_count = %llu\n"
+                   "mps_star_probe_count = %llu\n"
+                   "mps_star_probe_check_count = %llu\n"
+                   "mps_star_independent_prune_count = %llu\n"
+                   "mps_star_discarded_natural_count = %llu\n"
+                   "mps_star_discarded_end_count = %llu\n",
+                   summary_mps_star_injected_count,
+                   summary_mps_star_subq_injected_count,
+                   summary_mps_star_probe_count,
+                   summary_mps_star_probe_check_count,
+                   summary_mps_star_independent_prune_count,
+                   summary_mps_star_discarded_natural_count,
+                   summary_mps_star_discarded_end_count);
 #if SUMMARY_TREE_PROFILE
-            printf("seed_local_anchor_core_checked_count = %llu\n"
-                   "seed_local_anchor_core_rejected_count = %llu\n"
-                   "seed_local_anchor_completion_candidate_count = %llu\n"
-                   "seed_local_anchor_completion_append_count = %llu\n"
-                   "seed_local_anchor_completion_injected_count = %llu\n",
-                   summary_seed_local_anchor_core_checked_count,
-                   summary_seed_local_anchor_core_rejected_count,
-                   summary_seed_local_anchor_completion_candidate_count,
-                   summary_seed_local_anchor_completion_append_count,
-                   summary_seed_local_anchor_completion_injected_count);
+            printf("mps_star_core_checked_count = %llu\n"
+                   "mps_star_core_rejected_count = %llu\n"
+                   "mps_star_completion_candidate_count = %llu\n"
+                   "mps_star_completion_append_count = %llu\n"
+                   "mps_star_completion_injected_count = %llu\n",
+                   summary_mps_star_core_checked_count,
+                   summary_mps_star_core_rejected_count,
+                   summary_mps_star_completion_candidate_count,
+                   summary_mps_star_completion_append_count,
+                   summary_mps_star_completion_injected_count);
 #endif
         }
 #endif

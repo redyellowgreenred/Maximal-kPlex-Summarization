@@ -10,7 +10,7 @@
 #include "graph.h"
 #include "graphIO.h"
 #include "sequence.h"
-#include "seed_local_anchor.h"
+#include "mps_star.h"
 #include "enumeration_y_bound.h"
 
 #ifndef SUMMARY_TREE_PROFILE
@@ -33,11 +33,11 @@ extern unsigned long long summary_tree_profile_visited_nodes;
 #define KPLEX_LIST_BRANCH_PASS(prechecked_value)
 #endif
 
-extern bool legacy_exact_nohit_gate_enabled;
-extern unsigned long long legacy_exact_nohit_gate_checked_count;
-extern unsigned long long legacy_exact_nohit_gate_skipped_count;
+extern bool coverage_screening_enabled;
+extern unsigned long long coverage_screening_checked_count;
+extern unsigned long long coverage_screening_skipped_count;
 
-extern bool summary_novelty_first_branch_enabled;
+extern bool branch_ordering_enabled;
 
 enum SummaryYBoundMode : int {
     SUMMARY_Y_BOUND_BASE = 0,
@@ -138,7 +138,7 @@ namespace kPlexEnum{
         bool canReuseSingleThetaSummaryMissAtListBranch() const
         {
 
-            return !baseline_enabled && single_theta_summary_entry_dedup_runtime_safe;
+            return !mpsb_enabled && single_theta_summary_entry_dedup_runtime_safe;
         }
 #endif
 
@@ -146,7 +146,7 @@ namespace kPlexEnum{
         {
             return summary_enabled &&
                    summary_prune_enabled &&
-                   !baseline_enabled &&
+                   !mpsb_enabled &&
                    emitor->incrementalWindowSupported();
         }
 
@@ -173,12 +173,12 @@ namespace kPlexEnum{
             }
         }
 
-        bool legacyExactNoHitGateSkips(const int min_extra, const int d) const
+        bool coverageScreeningSkips(const int min_extra, const int d) const
         {
-            if (!legacy_exact_nohit_gate_enabled ||
+            if (!coverage_screening_enabled ||
                 !summaryIncrementalLastStateCurrent()) return false;
 
-            ++legacy_exact_nohit_gate_checked_count;
+            ++coverage_screening_checked_count;
             int overlap_max = 0;
             int union_max = 0;
             const int capacity = emitor->incrementalWindowCapacity();
@@ -196,7 +196,7 @@ namespace kPlexEnum{
             };
             const bool no_witness = upper(min_extra) < required(min_extra) ||
                                     upper(d) < required(d);
-            if (no_witness) ++legacy_exact_nohit_gate_skipped_count;
+            if (no_witness) ++coverage_screening_skipped_count;
             return no_witness;
         }
 
@@ -259,10 +259,10 @@ namespace kPlexEnum{
         bool summaryPrunesWithIncrementalFullScan(const int min_extra,
                                                   const int d) const
         {
-            if (legacyExactNoHitGateSkips(min_extra, d)) {
+            if (coverageScreeningSkips(min_extra, d)) {
                 ++summary_incremental_last_missed_count;
-#if SEED_LOCAL_ANCHOR
-                if (emitor->tryPromoteSeedLocalAnchorProbe(
+#if MPS_STAR
+                if (emitor->tryPromoteMPSStarProbe(
                         plex, cand1, min_extra, d)) return true;
 #endif
                 return false;
@@ -271,8 +271,8 @@ namespace kPlexEnum{
                 summaryIncrementalFullScanPruneSlot(min_extra, d);
             if (slot < 0) {
                 ++summary_incremental_last_missed_count;
-#if SEED_LOCAL_ANCHOR
-                if (emitor->tryPromoteSeedLocalAnchorProbe(
+#if MPS_STAR
+                if (emitor->tryPromoteMPSStarProbe(
                         plex, cand1, min_extra, d)) return true;
 #endif
                 return false;
@@ -559,8 +559,8 @@ namespace kPlexEnum{
                 return true;
             }
             if (!summaryIncrementalLastActive()) {
-#if SEED_LOCAL_ANCHOR
-                return emitor->tryPromoteSeedLocalAnchorProbe(
+#if MPS_STAR
+                return emitor->tryPromoteMPSStarProbe(
                     plex, cand1, min_extra, d);
 #else
                 return false;
@@ -622,7 +622,7 @@ namespace kPlexEnum{
                 degree_bound = std::min(degree_bound, neiInG[v] + k);
                 nonadjInP[t] = plex->sz - neiInP[v];
             }
-            if (!baseline_enabled && summaryPrunesWithStaticDegreeBound(degree_bound)) return false;
+            if (!mpsb_enabled && summaryPrunesWithStaticDegreeBound(degree_bound)) return false;
             if(!subg.proper) return true;
 
             int cnt = k+neiInP[u];
@@ -659,7 +659,7 @@ namespace kPlexEnum{
                 degree_bound = std::min(degree_bound, neiInG[v] + k);
                 nonadjInP[t] = plex->sz - neiInP[v];
             }
-            if (!baseline_enabled && summaryPrunesWithStaticDegreeBound(degree_bound)) return false;
+            if (!mpsb_enabled && summaryPrunesWithStaticDegreeBound(degree_bound)) return false;
             if(!subg.proper) return true;
 
             for(int i=0;i<cand1->sz;i++){
@@ -1059,7 +1059,7 @@ namespace kPlexEnum{
         {
 
             bool exclude_first = false;
-            if (summary_novelty_first_branch_enabled &&
+            if (branch_ordering_enabled &&
                 emitor->incrementalWindowReady()) {
                 const int active_representatives =
                     emitor->incrementalWindowCount();
@@ -1120,7 +1120,7 @@ namespace kPlexEnum{
             exclToCand1(pivot);
             return produced;
         }
-        bool excludedVertexPassesAlwaysAddableEnvelope(
+        bool excludedVertexExtendsAllDescendants(
             const int excluded, const int union_size) const
         {
             for (int j = 0; j < plex->sz; ++j) {
@@ -1140,23 +1140,23 @@ namespace kPlexEnum{
             return true;
         }
 
-        bool alwaysAddableExcludedVertexPrunes() const
+        bool earlyMaximalityPrunes() const
         {
-            if (maximality_always_addable_excl_mode == 0 || excl->sz == 0) {
+            if (early_maximality_mode == 0 || excl->sz == 0) {
                 return false;
             }
             const int union_size = plex->sz + cand1->sz;
-            ++maximality_always_addable_excl_attempt_count;
+            ++early_maximality_attempt_count;
             for (int i = 0; i < excl->sz; ++i) {
-                ++maximality_always_addable_excl_scan_count;
+                ++early_maximality_scan_count;
                 const int excluded = excl->members[i];
                 if (union_size - neiInG[excluded] + 1 > k) continue;
-                if (!excludedVertexPassesAlwaysAddableEnvelope(
+                if (!excludedVertexExtendsAllDescendants(
                         excluded, union_size)) {
                     continue;
                 }
-                ++maximality_always_addable_excl_certificate_count;
-                ++maximality_always_addable_excl_pruned_count;
+                ++early_maximality_certificate_count;
+                ++early_maximality_pruned_count;
                 return true;
             }
             return false;
@@ -1168,8 +1168,8 @@ namespace kPlexEnum{
             ++summary_tree_profile_visited_nodes;
 #endif
             bool produced = false;
-            const auto baseline_coverage_prunes = [&]() {
-                if (!baseline_enabled) return false;
+            const auto mpsb_coverage_prunes = [&]() {
+                if (!mpsb_enabled) return false;
 #if SINGLE_THETA_SUMMARY_ENTRY_DEDUP
                 if (single_theta_summary_prechecked) return false;
 #endif
@@ -1187,11 +1187,11 @@ namespace kPlexEnum{
             else
 #endif
             {
-                if(!baseline_enabled && summaryPrunesWithStaticDegreeBound()){
+                if(!mpsb_enabled && summaryPrunesWithStaticDegreeBound()){
                     return produced;
                 }
             }
-            if (alwaysAddableExcludedVertexPrunes()) {
+            if (earlyMaximalityPrunes()) {
                 return produced;
             }
             if(cand1->sz == 0){
@@ -1245,7 +1245,7 @@ namespace kPlexEnum{
                 if (!foundCandPivot) {
                     return produced;
                 }
-                if (baseline_coverage_prunes()) return produced;
+                if (mpsb_coverage_prunes()) return produced;
                 const bool child_produced = branchInCand(
                     pivot) || produced;
                 return child_produced;
@@ -1268,7 +1268,7 @@ namespace kPlexEnum{
                 const bool maximal_produced = checkAsMaxPlex() || produced;
                 return maximal_produced;
             }
-            if (baseline_coverage_prunes()) return produced;
+            if (mpsb_coverage_prunes()) return produced;
             const bool child_produced = branchInCand(
                 pivot) || produced;
             return child_produced;

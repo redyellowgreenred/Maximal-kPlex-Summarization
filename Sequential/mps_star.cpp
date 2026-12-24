@@ -1,11 +1,11 @@
-#include "seed_local_anchor.h"
+#include "mps_star.h"
 
-#if SEED_LOCAL_ANCHOR
+#if MPS_STAR
 
 #include <algorithm>
 #include <climits>
 
-namespace seed_local_anchor {
+namespace mps_star {
 namespace {
 
 inline bool sparseAdjacent(const graph<int> &subgraph, const int u, const int v)

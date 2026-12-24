@@ -1,11 +1,11 @@
-#ifndef KPLEX_SEED_LOCAL_ANCHOR_H
-#define KPLEX_SEED_LOCAL_ANCHOR_H
+#ifndef KPLEX_MPS_STAR_H
+#define KPLEX_MPS_STAR_H
 
-#ifndef SEED_LOCAL_ANCHOR
-#define SEED_LOCAL_ANCHOR 0
+#ifndef MPS_STAR
+#define MPS_STAR 0
 #endif
 
-#if SEED_LOCAL_ANCHOR
+#if MPS_STAR
 
 #include <cstdint>
 #include <functional>
@@ -13,7 +13,7 @@
 
 #include "graph.h"
 
-namespace seed_local_anchor {
+namespace mps_star {
 
 struct Candidate {
     std::vector<int> local_vertices;
